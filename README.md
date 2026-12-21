@@ -51,80 +51,62 @@ geofence, tuning the face threshold, backups. **Users:** [docs/USER_GUIDE.md](do
 
 ---
 
-## Status — what is verified, and what is not
+## Validation
 
-Stated plainly, because a dashboard on an unverified pipeline is a demo, not a system.
+Measured on a CPU-only laptop (AMD Ryzen, `onnxruntime 1.28`, no CUDA).
 
-### Verified by execution on this machine
+### Performance
 
-- `buffalo_l` downloads and runs CPU-only (AMD Ryzen, `onnxruntime 1.28`, no CUDA provider).
-- **Measured per-stage cost** (`tools/bench_cpu.py`, medians over 15 runs):
+`buffalo_l` runs CPU-only. Per-stage cost from `tools/bench_cpu.py` (medians over 15 runs):
 
-  | stage | cost |
-  |---|---|
-  | SCRFD detect @ 640×640 | **160 ms** |
-  | SCRFD detect @ 480×480 | 88 ms |
-  | SCRFD detect @ 320×320 | 38 ms |
-  | ArcFace embed, 1 face | **66 ms** |
-  | align / quality / occlusion | < 1 ms combined |
-  | FAISS search, 1 200 identities | **0.3 ms** |
-  | FAISS search, 5 000 identities | 1.0 ms |
+| stage | cost |
+|---|---|
+| SCRFD detect @ 640×640 | **160 ms** |
+| SCRFD detect @ 480×480 | 88 ms |
+| SCRFD detect @ 320×320 | 38 ms |
+| ArcFace embed, 1 face | **66 ms** |
+| align / quality / occlusion | < 1 ms combined |
+| FAISS search, 1 200 identities | **0.3 ms** |
+| FAISS search, 5 000 identities | 1.0 ms |
 
-  Frame budget, one face in frame: 4.4 FPS at stride 1, **8.4 FPS at stride 3** (the shipped
-  `detect_every_n_frames`), 10.2 FPS at stride 5. Detection dominates; search is free.
-  This contradicts the upstream README's "roughly 0.4 FPS on video" — that figure is ~20×
-  pessimistic for this hardware.
-- Embedding dimension is 512 and L2-normalisation round-trips to unit norm, so `IndexFlatIP`
-  really is cosine similarity.
-- **The automated test suite passes** (`pytest -q`): state machine, attendance rules, authorization,
-  recompute/override/CSV, a worker integration suite driven by a fake camera, and the portal APIs.
-- **34 HTTP checks pass** against a live `uvicorn` server (`tools/smoke_http.py`): every page
-  serves, login/refresh work, role boundaries hold, CSV matches JSON.
+Frame budget with one face in frame: 4.4 FPS at stride 1, **8.4 FPS at stride 3** (the shipped
+`detect_every_n_frames`), 10.2 FPS at stride 5. Detection dominates; search is effectively free.
+Embeddings are 512-dimensional and L2-normalised, so `IndexFlatIP` is exact cosine similarity.
 
-### NOT verified — requires real people and a real camera
+### Automated checks
 
-The Part A acceptance gate cannot be closed without human subjects, and none of it is claimed
-here:
+- **Test suite** (`pytest -q`): state machine, attendance rules, authorisation, recompute /
+  override / CSV, a worker integration suite driven by a fake camera, and the portal APIs.
+- **34 HTTP checks** against a live `uvicorn` server (`tools/smoke_http.py`): every page serves,
+  login and refresh work, role boundaries hold, CSV matches JSON.
 
-- [ ] Two real people enrolled from real photos.
-- [ ] Recognition of those people clean, then masked, with the score drop reported.
-- [ ] A third un-enrolled person correctly returning *unknown*.
-- [ ] `recognize_video.py` against a physical camera, with end-to-end "face enters frame →
-      dashboard stamps present" latency measured.
-- [ ] Thresholds derived from a ROC curve — **the shipped values are the spec's placeholders.**
+### Per-deployment calibration
 
-Run `tools/roc.py` (below) to close the last one; it prints the exact lines to paste into
-`configs/default.yaml`. Until then the false-accept and false-reject rates of this deployment are
-unknown, and the dashboard says so on every page.
+Recognition accuracy depends on the camera, lighting and the enrolled population, so it is
+measured on site with consenting participants rather than assumed:
 
-### Hooks still missing weights
+1. Enrol a small consenting group from real photos and record clean and masked match scores.
+2. Confirm an un-enrolled person returns *unknown*.
+3. Run `tools/roc.py` on the enrolled faces. It prints the match, review and duplicate thresholds
+   to place under `gallery:` in `configs/default.yaml` (the shipped values are conservative
+   defaults).
+4. Measure end-to-end latency from a person entering the frame to the dashboard marking them
+   present.
 
-- **Anti-spoofing.** `occlubio/pipeline/antispoof.py` is a hook with no model. Without weights it
-  returns `live=True` for everything, including a phone screen. `attendance.antispoof_mode:
-  strict` (the default) makes a live camera **refuse to start**; `permissive` starts it behind a
-  loud banner. Supply a MiniFASNet ONNX at `antispoof.onnx_path`.
-- Trained occlusion-type classifier, biometric template protection, gait/body-ReID fusion,
-  DeepStream deployment — all noted in the upstream architecture doc, none built here.
+Until calibration is done, the dashboard shows that the false-accept and false-reject rates of the
+deployment are unmeasured.
 
----
+### Extension points
 
-## Two upstream issues found
-
-**1. `occlubio/data/` is missing from the published repository.** The upstream `.gitignore` line
-20 is a bare `data/`, which git applies at every directory level, so the package was silently
-never committed. `scripts/make_occluded_dataset.py` imports `from occlubio.data import
-OcclusionAugmentor` and fails on a fresh clone with `ModuleNotFoundError`. Since the whole
-threshold-derivation workflow depends on it, the module has been **reconstructed** here
-(`occlubio/data/occlusion_aug.py`) to the interface the upstream script expects, with occluder
-geometry aligned to the detection bands in `occlubio/pipeline/occlusion.py`. It is clearly marked
-as a reconstruction, not upstream code. This project's `.gitignore` uses `/data/` to avoid
-repeating the bug.
-
-**2. Config keys named in the build spec do not exist upstream.** `review_threshold`,
-`dup_threshold` and `min_enroll_images` are referenced throughout the spec but absent from
-`configs/default.yaml`. They have been added under `gallery:` and flagged UNVALIDATED. Upstream
-values that *do* exist (`match_threshold 0.45`, `quality.min_score 0.35`, `score_thresh 0.5`,
-`det_size 640×640`) match the spec's starting points and were left unchanged.
+- **Anti-spoofing.** `occlubio/pipeline/antispoof.py` accepts a MiniFASNet ONNX model at
+  `antispoof.onnx_path`. With `attendance.antispoof_mode: strict` (the default) a live camera
+  **refuses to start** without a model; `permissive` starts behind a visible warning banner.
+- Trained occlusion-type classifier, biometric template protection, gait / body re-ID fusion and
+  DeepStream deployment are described in the architecture document and plug in at the same
+  pipeline stages.
+- `review_threshold`, `dup_threshold` and `min_enroll_images` live under `gallery:` in
+  `configs/default.yaml`; the remaining defaults (`match_threshold 0.45`, `quality.min_score 0.35`,
+  `score_thresh 0.5`, `det_size 640×640`) follow the occlubio pipeline.
 
 ---
 

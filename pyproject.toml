@@ -30,6 +30,8 @@ dependencies = [
     "openpyxl>=3.1",
     "reportlab>=4.0",
     "xhtml2pdf>=0.2.11",
+    # IANA time-zone data for zoneinfo on platforms without a system database (Windows).
+    "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]

@@ -1,5 +1,10 @@
 # Occlusion-robust live attendance
 
+[![CI](https://github.com/SHASHWATPANDEYOFFCOG/Attendance-System/actions/workflows/ci.yml/badge.svg)](https://github.com/SHASHWATPANDEYOFFCOG/Attendance-System/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.10–3.12-3776AB?logo=python&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
 A live attendance system built on the [occlubio](https://github.com/SHASHWATPANDEYOFFCOG/occlubio)
 face-recognition pipeline. A camera watches a door or a room; when an enrolled person appears,
 the system recognises them through masks, glasses and partial cover, confirms it is not a photo

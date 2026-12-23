@@ -11,6 +11,8 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 from app.auth import create_token
+from app.clock import local_today, tz_of
+from occlubio import load_config
 from app.crypto import hash_password
 from app.db import SessionLocal
 from app.models import (
@@ -29,6 +31,15 @@ from app.models import (
     TimetableSlot,
     User,
 )
+
+
+def _today() -> date:
+    """Today where the organisation is, exactly as the API computes it.
+
+    `date.today()` is the machine's date; on a UTC runner after 18:30 it is still yesterday in
+    Asia/Kolkata, and a weekday-scheduled period would then be refused.
+    """
+    return local_today(tz_of(load_config()))
 
 
 @pytest.fixture()
@@ -81,7 +92,7 @@ def klass(api):
         # Hardcoding Monday would make the whole suite fail on six days out of seven, since a
         # period may only be opened on the weekday it is scheduled for.
         slot = TimetableSlot(section_id=sec.id, subject_id=subj.id, faculty_id=prof.id,
-                             term_id=term.id, day_of_week=date.today().weekday(),
+                             term_id=term.id, day_of_week=_today().weekday(),
                              start_minute=540, end_minute=590, room="LH-1")
         db.add(slot)
         db.commit()
@@ -179,7 +190,7 @@ def test_open_rejects_an_unknown_slot(api, klass):
 def test_open_refuses_a_date_on_the_wrong_weekday(api, klass):
     """A typo in the date would otherwise create a register for a class that never met, and
     every absence on it would count against the whole section."""
-    wrong = date.today() + timedelta(days=1)
+    wrong = _today() + timedelta(days=1)
     r = api.post("/api/attendance/sessions",
                  json={"slot_id": klass["slot"], "date": wrong.isoformat()},
                  headers=klass["prof_h"])
@@ -188,7 +199,7 @@ def test_open_refuses_a_date_on_the_wrong_weekday(api, klass):
 
 
 def test_open_accepts_the_same_weekday_a_week_earlier(api, klass):
-    same_weekday = date.today() - timedelta(days=7)
+    same_weekday = _today() - timedelta(days=7)
     r = api.post("/api/attendance/sessions",
                  json={"slot_id": klass["slot"], "date": same_weekday.isoformat()},
                  headers=klass["prof_h"])

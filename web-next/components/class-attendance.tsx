@@ -197,8 +197,10 @@ async function downscale(file: Blob, max = 2400): Promise<Blob> {
 
 export function TabletPhoto({ sessionId, live, onMarked }: { sessionId: number; live: boolean; onMarked: () => void }) {
   const { toast } = useUi();
-  const cam = useCamera({ facing: "environment", width: 1920, height: 1080 });
-  const { start: camStart, stop: camStop } = cam;
+  const {
+    video: camVideo, ready: camReady, failure: camFailure,
+    start: camStart, stop: camStop, capture: camCapture,
+  } = useCamera({ facing: "environment", width: 1920, height: 1080 });
   const [viewfinder, setViewfinder] = useState(false);
   const [busy, setBusy] = useState(false);
   const [shots, setShots] = useState<Shot[]>([]);
@@ -257,7 +259,7 @@ export function TabletPhoto({ sessionId, live, onMarked }: { sessionId: number; 
   }
 
   async function snap() {
-    const blob = await cam.capture();
+    const blob = await camCapture();
     if (blob) await analyse(blob);
   }
 
@@ -304,10 +306,10 @@ export function TabletPhoto({ sessionId, live, onMarked }: { sessionId: number; 
 
           {viewfinder ? (
             <div className="grid gap-2">
-              {cam.failure ? <Banner bad><CameraHelp reason={cam.failure} /></Banner> : null}
-              <video ref={cam.video} muted playsInline className="w-full rounded-[var(--radius)] border border-rule bg-black" style={{ maxHeight: 420, objectFit: "contain" }} />
+              {camFailure ? <Banner bad><CameraHelp reason={camFailure} /></Banner> : null}
+              <video ref={camVideo} muted playsInline className="w-full rounded-[var(--radius)] border border-rule bg-black" style={{ maxHeight: 420, objectFit: "contain" }} />
               <div className="flex flex-wrap gap-2">
-                <Button variant="primary" onClick={snap} busy={busy} disabled={!cam.ready}>Take photo</Button>
+                <Button variant="primary" onClick={snap} busy={busy} disabled={!camReady}>Take photo</Button>
                 <Button onClick={() => setViewfinder(false)}>Close camera</Button>
               </div>
             </div>

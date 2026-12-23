@@ -29,7 +29,9 @@ export function PipelineVisual() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [active, setActive] = useState<number | null>(null);
   const hover = useRef<number | null>(null);
-  hover.current = active;
+  useEffect(() => {
+    hover.current = active;
+  }, [active]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -38,7 +40,8 @@ export function PipelineVisual() {
     const ctx = el.getContext("2d");
     if (!ctx) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let w = 0, h = 0, dpr = 1, raf = 0, visible = true, t0 = performance.now();
+    let w = 0, h = 0, dpr = 1, raf = 0, visible = true;
+    const t0 = performance.now();
     const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
     let parts: P[] = [];
 

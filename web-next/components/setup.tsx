@@ -83,7 +83,6 @@ export function SetupScreens({
     label: `${t.full_name}${t.department ? ` (${t.department})` : ""}`,
   }));
   const roomOpts: Option[] = rooms.map((r) => ({ value: r.name, label: `${r.name}${r.building ? ` · ${r.building}` : ""}` }));
-  const termOpts: Option[] = terms.map((t) => ({ value: t.id, label: `${t.name}${t.is_active ? " (active)" : ""}` }));
   const yearOpts: Option[] = years.map((y) => ({ value: y.id, label: `${y.label}${y.is_current ? " (current)" : ""}${y.is_active ? "" : " (inactive)"}` }));
 
   switch (tab) {

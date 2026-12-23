@@ -4,7 +4,7 @@
  * Server components — no interactivity is needed, so none is shipped. The ring is inline SVG
  * and the calendar is a CSS grid; neither costs a byte of JavaScript.
  */
-import { Card, CardHeader, Empty, Mark } from "@/components/ui";
+import { Empty, Mark } from "@/components/ui";
 
 type Projection = {
   can_miss: number;

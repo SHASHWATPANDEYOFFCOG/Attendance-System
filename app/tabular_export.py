@@ -118,7 +118,7 @@ def to_pdf(org: str, title: str, meta: Sequence[str], columns: Sequence[Column],
       <div id="foot">{_esc(lines[0])} &middot; page <pdf:pagenumber/> of <pdf:pagecount/></div>
     </body></html>"""
     out = io.BytesIO()
-    result = pisa.CreatePDF(io.StringIO(html), dest=out, encoding="utf-8")
+    result = pisa.CreatePDF(io.BytesIO(html.encode("utf-8")), dest=out, encoding="utf-8")
     if result.err:
         raise RuntimeError("PDF generation failed")
     return out.getvalue()
